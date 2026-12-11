@@ -32,7 +32,8 @@ const eventSchema = new mongoose.Schema(
         "other",
       ],
       default: "other",
-    },    date: {
+    },
+    date: {
       type: Date,
       required: true,
     },

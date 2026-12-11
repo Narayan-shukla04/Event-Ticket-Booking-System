@@ -4,6 +4,7 @@ import userModel from "../model/user.model.ts";
 import { randomBytes } from "node:crypto";
 import eventModel from "../model/event.model.ts";
 import bookingModel from "../model/booking.model.ts";
+import { error } from "node:console";
 
 const randomCodes = () => {
   return randomBytes(8).toString("hex");
@@ -167,3 +168,161 @@ export const deleteEvents: RequestHandler = async (req, res) => {
     message :"event deleted successfully"
   })
 };
+
+
+
+
+//booking controllers
+
+
+
+export const  bookTicket :RequestHandler =async (req,res)=>{
+
+  const {seats}=req.body
+  if(!seats && seats<=0) throw new AppError("seat are required",400)
+  
+  const eventDetail = await eventModel.findById(req.params.id)
+
+  
+  if(!eventDetail) throw new AppError("event not found",404)
+
+  if(seats > eventDetail.seats) throw new AppError(`only ${eventDetail.seats} are available`,400)
+
+  const bookingDetails =await bookingModel.findOne({eventId:eventDetail._id,userId:res.locals.userId})
+
+
+
+ 
+  if(bookingDetails) throw new AppError("you already booked the event ticket",409)
+
+
+  const createBooking = await  bookingModel.create({
+    uniqueId:randomCodes(),
+    userId:res.locals.userId,
+    eventId:eventDetail._id,
+    tickets:seats,
+    totalPrice:seats*Number(eventDetail.price)
+
+  })  
+
+
+ 
+
+
+
+eventDetail.seats -= seats
+
+await eventDetail.save()
+
+
+res.status(201).json({
+  sucess:true,
+  message:"booking confirmed",
+  data:createBooking
+
+})
+}
+
+
+
+export const AddEventSeats:RequestHandler =async(req,res)=>{
+
+  const{seats}=req.body
+  
+  if (!seats) throw new AppError("add atleast 1 seat",400)
+
+  const adminDetails = await userModel.findById(res.locals.userId) 
+  
+  if(adminDetails?.role!=="admin") throw new AppError("Forbidden",403)
+
+  const eventDetails=await eventModel.findById(req.params.id)
+
+  if(!eventDetails) throw new AppError("event not found",404)
+
+  if(seats<eventDetails.seats) throw new AppError("seat size not be decreasable",404) 
+
+
+  eventDetails.seats=eventDetails.seats+seats  
+
+await eventDetails.save()
+
+res.status(200).json({
+  success:true,
+  message:"seat sized is increased "
+})
+
+
+
+}
+
+
+export const logginUser:RequestHandler=async(req,res)=>{
+
+
+const user = await userModel.findById(res.locals.userId)
+
+if(!user) throw new AppError("user not found",404)
+
+
+
+  const bookings = await bookingModel.find({userId:user._id})
+
+  if(!bookings) throw new AppError("no current booking",400)
+
+
+    res.status(200).json({
+      success:true,
+      message:"logged in user fatched successfully",
+      data:[
+        user ,bookings]
+      }
+    )
+
+  
+}
+
+
+export const cancelBooking:RequestHandler=async(req,res)=>{
+
+
+
+
+  let eventDetails=await eventModel.findById(req.params.id)
+  console.log(eventDetails);
+  
+  if(!eventDetails) throw new AppError("event not found",404)
+const bookingDetails=await bookingModel.findOne({userId:res.locals.userId})
+
+
+  
+    if(!bookingDetails) throw new AppError("booking not found",404)
+    if(bookingDetails.status === "cancelled") throw new AppError("booking is already cancelled",404)
+ 
+
+
+      eventDetails.seats +=bookingDetails.tickets
+
+
+      bookingDetails.status="cancelled"
+
+      eventDetails.save()
+
+   const updated= await  bookingDetails.save()
+
+    res.status(200).json({
+      success:true,
+      message:"ticket cancelled successfully",
+      updated
+    })
+  
+
+
+
+
+  
+
+
+
+
+
+}

@@ -32,7 +32,7 @@ if(!name || !email || !dob || !password) throw new AppError("required all fields
     res.status(201).json({
        success:true,
         message:"user register successfully",
-        data:user
+        user
 
     })
 }
@@ -60,7 +60,7 @@ const isPassCorrect = await user.comparePass(password);
     res.status(200).json({
        success:true,
         message:"user loggedIn successfully",
-        data:user
+        user
     })
 
 
