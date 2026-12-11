@@ -1,0 +1,67 @@
+import type {RequestHandler} from "express"
+import AppError from "../utils/appError.ts";
+import userModel from "../model/user.model.ts";
+import { generateToken } from "../utils/jwt.ts";
+
+
+
+
+export const registerController: RequestHandler = async (req, res)=>{
+
+const {name,email,dob,password, role}=req.body;
+
+if(!name || !email || !dob || !password) throw new AppError("required all fields",400)
+
+    const user = await userModel.create({
+        name ,
+        email,
+        dob,
+        password,
+        role
+
+    })
+    const id=user._id.toString()
+    const accessToken =generateToken(id,"15min")
+    const refreshToken =generateToken(id,"7d")
+
+
+    res.cookie("accessToken",accessToken,{maxAge:30 * 60 * 1000,httpOnly:true})
+    res.cookie("refreshToken",refreshToken,{maxAge:7 * 24 * 60 * 60 * 1000,httpOnly:true})
+
+
+    res.status(201).json({
+       success:true,
+        message:"user register successfully",
+        data:user
+
+    })
+}
+
+
+export const loginController: RequestHandler = async (req, res)=>{
+    const {email, password,}=req.body
+ if(!email||!password) throw new AppError("both fields are required",400)
+
+ const user = await userModel.findOne({email}).select("+password")
+ 
+ if(!user) throw new AppError("user not found",404)
+const isPassCorrect = await user.comparePass(password);
+
+ if (!isPassCorrect) throw new AppError("Invalid credentials",401)
+ const id=user._id.toString()
+    const accessToken =generateToken(id,"15min")
+    const refreshToken =generateToken(id,"7d")
+
+
+    res.cookie("accessToken",accessToken,{maxAge:30 * 60 * 1000,httpOnly:true})
+    res.cookie("refreshToken",refreshToken,{maxAge:7 * 24 * 60 * 60 * 1000,httpOnly:true})
+
+
+    res.status(200).json({
+       success:true,
+        message:"user loggedIn successfully",
+        data:user
+    })
+
+
+}
