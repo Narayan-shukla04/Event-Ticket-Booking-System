@@ -12,7 +12,16 @@ const randomCodes = () => {
 
 export const NewEventController: RequestHandler = async (req, res) => {
   const { eventname, venue, seats, category, date, price } = req.body;
-  if (!eventname || !venue! || !seats || !category || !date || !price)
+  if (
+    !eventname ||
+    !venue ||
+    !seats ||
+    !category ||
+    !date ||
+    price === undefined ||
+    price === null ||
+    price === ""
+  )
     throw new AppError("all fields are required", 400);
   const userId = res.locals.userId;
 
@@ -51,7 +60,7 @@ export const getEventList: RequestHandler = async (req, res) => {
     res.status(200).json({
       success: true,
       message: "list fetched successfully",
-      data: eventFiltring,
+      eventFiltring,
     });
   } catch (error) {
     res.status(500).json({
@@ -169,8 +178,17 @@ export const deleteEvents: RequestHandler = async (req, res) => {
   })
 };
 
+export const getEventById: RequestHandler = async (req, res) => {
+  const eventDetails = await eventModel.findById(req.params.id);
 
+  if (!eventDetails) throw new AppError("event not found", 404);
 
+  res.status(200).json({
+    success: true,
+    message: "event details fetched successfully",
+    data: eventDetails,
+  });
+};
 
 //booking controllers
 
@@ -179,7 +197,8 @@ export const deleteEvents: RequestHandler = async (req, res) => {
 export const  bookTicket :RequestHandler =async (req,res)=>{
 
   const {seats}=req.body
-  if(!seats && seats<=0) throw new AppError("seat are required",400)
+  if (!Number.isInteger(seats) || seats <= 0)
+    throw new AppError("seat count must be a positive integer", 400);
   
   const eventDetail = await eventModel.findById(req.params.id)
 
@@ -191,9 +210,9 @@ export const  bookTicket :RequestHandler =async (req,res)=>{
   const bookingDetails =await bookingModel.findOne({eventId:eventDetail._id,userId:res.locals.userId})
 
 
-
+  console.log(bookingDetails);
  
-  if(bookingDetails) throw new AppError("you already booked the event ticket",409)
+  if(bookingDetails &&  bookingDetails?.status === "confirmed") throw new AppError("you already booked the event ticket",409)
 
 
   const createBooking = await  bookingModel.create({
@@ -265,7 +284,9 @@ if(!user) throw new AppError("user not found",404)
 
 
 
-  const bookings = await bookingModel.find({userId:user._id})
+  const bookings = await bookingModel
+    .find({ userId: user._id })
+    .populate("eventId", "eventname venue date");
 
   if(!bookings) throw new AppError("no current booking",400)
 
@@ -273,8 +294,7 @@ if(!user) throw new AppError("user not found",404)
     res.status(200).json({
       success:true,
       message:"logged in user fatched successfully",
-      data:[
-        user ,bookings]
+      data: bookings
       }
     )
 
@@ -284,45 +304,27 @@ if(!user) throw new AppError("user not found",404)
 
 export const cancelBooking:RequestHandler=async(req,res)=>{
 
+  const bookingDetails = await bookingModel.findOne({
+    _id: req.params.id,
+    userId: res.locals.userId,
+  });
 
+  if (!bookingDetails) throw new AppError("booking not found", 404);
+  if (bookingDetails.status === "cancelled")
+    throw new AppError("booking is already cancelled", 409);
 
+  const eventDetails = await eventModel.findById(bookingDetails.eventId);
+  if (!eventDetails) throw new AppError("event not found", 404);
 
-  let eventDetails=await eventModel.findById(req.params.id)
-  console.log(eventDetails);
-  
-  if(!eventDetails) throw new AppError("event not found",404)
-const bookingDetails=await bookingModel.findOne({userId:res.locals.userId})
+  eventDetails.seats += bookingDetails.tickets;
+  bookingDetails.status = "cancelled";
 
+  await eventDetails.save();
+  const updated = await bookingDetails.save();
 
-  
-    if(!bookingDetails) throw new AppError("booking not found",404)
-    if(bookingDetails.status === "cancelled") throw new AppError("booking is already cancelled",404)
- 
-
-
-      eventDetails.seats +=bookingDetails.tickets
-
-
-      bookingDetails.status="cancelled"
-
-      eventDetails.save()
-
-   const updated= await  bookingDetails.save()
-
-    res.status(200).json({
-      success:true,
-      message:"ticket cancelled successfully",
-      updated
-    })
-  
-
-
-
-
-  
-
-
-
-
-
+  res.status(200).json({
+    success: true,
+    message: "ticket cancelled successfully",
+    updated,
+  });
 }

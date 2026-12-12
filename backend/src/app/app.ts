@@ -5,10 +5,12 @@ import globalErrorHandler from "../middleware/globleErrorHandler.ts";
 import eventRouter from "../routers/event.router.ts"
 import bookingRouter from "../routers/booking.router.ts"
 import cors from "cors";
+import morgan from "morgan";
 const app = express();
 
 app.use(express.json())
 app.use(cookieParser())
+app.use(morgan("dev"))
 app.use(cors({
     origin:"http://localhost:5173",
     credentials:true

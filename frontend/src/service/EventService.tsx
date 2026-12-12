@@ -1,27 +1,65 @@
 import axiosInstance from "../api/axios.instance";
 
- 
+export type EventCategory =
+  | "corporate"
+  | "social"
+  | "cultural"
+  | "educational"
+  | "sports"
+  | "charity"
+  | "other";
+
 export type EventData = {
-  name: string;
+  _id: string;
+  eventname: string;
+  venue: string;
+  seats: number;
+  category: EventCategory;
   date: string;
-  location: string;
-  description: string;
+  price: string | number;
+};
+
+type EventListResponse = {
+  success: boolean;
+  message: string;
+  eventFiltring: EventData[];
+};
+
+type EventSearchResponse = {
+  success: boolean;
+  events: EventData[];
+};
+
+export type CreateEventPayload = {
+  eventname: string;
+  venue: string;
+  seats: number;
+  category: string;
+  date: string;
   price: number;
+};
+
+export type EventDetails = EventData;
+
+type EventDetailsResponse = {
+  success: boolean;
+  message: string;
+  data: EventDetails;
 };
 
 const EventService = {
   getEvents: async () => {
-    return axiosInstance.get<EventData[]>("/events");
+    return axiosInstance.get<EventListResponse>("/events");
   },
 
   getSearchEvents: async (searchQuery: string) => {
-    return axiosInstance.get<EventData[]>("/events/search", {
+    return axiosInstance.get<EventSearchResponse>("/events/search", {
       params: { query: searchQuery },
     });
   },
 
   // Admin 
-  addEvent: async (eventData: EventData) => {
+  addEvent: async (eventData: CreateEventPayload) => {
     return axiosInstance.post<EventData>("/events", eventData);
   },
 
@@ -32,6 +70,9 @@ const EventService = {
   deleteEvent: async (eventId: string) => {
     return axiosInstance.delete(`/events/${eventId}`);
   },
+  getEventById: async (eventId: string) => {
+    return axiosInstance.get<EventDetailsResponse>(`/events/${eventId}`);
+  }
 };
 
 export default EventService;

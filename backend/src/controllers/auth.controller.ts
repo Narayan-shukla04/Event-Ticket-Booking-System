@@ -49,7 +49,7 @@ const isPassCorrect = await user.comparePass(password);
 
  if (!isPassCorrect) throw new AppError("Invalid credentials",401)
  const id=user._id.toString()
-    const accessToken =generateToken(id,"15min")
+    const accessToken =generateToken(id,"30min")
     const refreshToken =generateToken(id,"7d")
 
 
@@ -65,3 +65,24 @@ const isPassCorrect = await user.comparePass(password);
 
 
 }
+
+
+export const getMeController: RequestHandler = async (req, res) => {
+    const userId = res.locals.userId;
+    const user = await userModel.findById(userId);
+    if (!user) throw new AppError("User not found", 404);
+    res.status(200).json({
+        success: true,
+        message: "User data retrieved successfully",
+        user
+    });
+};
+
+export const logoutController: RequestHandler = (_req, res) => {
+    res.clearCookie("accessToken");
+    res.clearCookie("refreshToken");
+    res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+    });
+};

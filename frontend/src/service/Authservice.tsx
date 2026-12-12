@@ -10,6 +10,20 @@ type RegisterFields = {
   dob: string;
   password: string;
 }
+
+export type AuthUser = {
+  _id: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
+type CurrentUserResponse = {
+  success: boolean;
+  message: string;
+  user: AuthUser;
+};
+
 export const authService = {
   login: async ({ email, password } :LoginFields) => {
     return axiosInstance.post("/auth/login", { email, password });
@@ -23,4 +37,10 @@ export const authService = {
       password,
     });
   },
+  currentUser: async () => {
+    return axiosInstance.get<CurrentUserResponse>("/auth/getme");
+  },
+  logout: async () => {
+    return axiosInstance.post("/auth/logout");
+  }
 };

@@ -1,6 +1,6 @@
 import express from "express"
 import { authMiddleware } from "../middleware/auth.middleware.ts"
-import {  AddEventSeats, bookTicket, deleteEvents, getEventList, NewEventController, searchEvents, updateEvents } from "../controllers/event.controller.ts"
+import {  AddEventSeats, bookTicket, deleteEvents, getEventById, getEventList, NewEventController, searchEvents, updateEvents } from "../controllers/event.controller.ts"
 
 
 const router =express.Router()
@@ -12,7 +12,7 @@ router.get("/",getEventList)
 router.get("/search",searchEvents)
 router.put("/:id",updateEvents)
 router.delete("/:id",deleteEvents)
-
+router.get("/:id",getEventById)
 
 // booking routes
 

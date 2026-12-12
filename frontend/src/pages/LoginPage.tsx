@@ -2,6 +2,8 @@ import { useForm } from "react-hook-form";
 import { authService } from "../service/Authservice";
 import {useNavigate} from "react-router"
 import axios from "axios";
+import { useDispatch } from "react-redux";
+import { setUser } from "../features/UserSlice";
 
 type LoginFields = {
   email: string;
@@ -16,16 +18,19 @@ export default function LoginPage() {
   } = useForm<LoginFields>();
 
 const navigate=useNavigate()
+const dispatch = useDispatch();
 
   async function onSubmit(values: LoginFields) {
     try {
      const {data} = await authService.login(values);
 
-      
-    if(!data.user){
-        return console.log("invalid login");
-   
-    }
+    if(!data.user)return console.log("invalid login");
+
+    dispatch(setUser(data.user));
+
+
+
+
     navigate("/home")
       
     } catch (error){

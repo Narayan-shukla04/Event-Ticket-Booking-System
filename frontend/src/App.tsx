@@ -5,10 +5,13 @@ import Approuter from "./router/Approuter"
 
 
 const App = () => {
+
+
   return (
     <div>
-      <Navbar/>
-      
+
+    <Navbar/>
+
       <Approuter/></div>
   )
 }

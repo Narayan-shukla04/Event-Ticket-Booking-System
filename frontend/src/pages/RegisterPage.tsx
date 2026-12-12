@@ -1,6 +1,8 @@
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { authService } from "../service/Authservice";
+import { setUser } from "../features/UserSlice";
+import { useDispatch } from "react-redux";
 
 type RegisterFields = {
   name: string;
@@ -19,7 +21,7 @@ export default function RegisterPage() {
   } = useForm<RegisterFields>();
 
   const navigate=useNavigate()
-
+ const dispatch = useDispatch();
   async function onSubmit(values: RegisterFields) {
    try {
         const { data } = await authService.register({
@@ -29,10 +31,9 @@ export default function RegisterPage() {
           password: values.password,
         });
 
-       if(!data.user){
-           return console.log("invalid login");
+       if(!data.user)return console.log("invalid login");
 
-       }
+        dispatch(setUser(data.user));
        navigate("/home")
 
        } catch {
