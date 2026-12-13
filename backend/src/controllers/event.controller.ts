@@ -72,8 +72,28 @@ export const getEventList: RequestHandler = async (req, res) => {
 
 export const searchEvents: RequestHandler = async (req, res) => {
   try {
-    const { name, venue, category, from, to, minPrice, maxPrice } = req.query;
+    const {
+      query: searchTerm,
+      name,
+      venue,
+      category,
+      from,
+      to,
+      minPrice,
+      maxPrice,
+    } = req.query;
     const query = eventModel.find();
+
+    if (typeof searchTerm === "string" && searchTerm.trim()) {
+      const escapedTerm = searchTerm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchPattern = new RegExp(escapedTerm, "i");
+
+      query.or([
+        { eventname: searchPattern },
+        { venue: searchPattern },
+        { category: searchPattern },
+      ]);
+    }
 
     if (typeof name === "string") query.where("eventname").equals(name);
     if (typeof venue === "string") query.where("venue").equals(venue);
@@ -93,7 +113,7 @@ export const searchEvents: RequestHandler = async (req, res) => {
     if (typeof maxPrice === "string")
       query.where("ticketPrice").lte(Number(maxPrice));
 
-    const events = await query.sort({ startsAt: 1 });
+    const events = await query.sort({ date: 1 });
     res.json({ success: true, events });
   } catch (error) {
     res.status(500).json({
@@ -128,7 +148,7 @@ export const updateEvents: RequestHandler = async (req, res) => {
   if (typeof eventname === "string") obj.eventname = eventname;
   if (typeof venue === "string") obj.venue = venue;
   if (typeof seats === "number") obj.seats = seats;
-  if (category !== undefined) obj.category = category;
+  // if (category !== undefined) obj.category = category;
   if (typeof date === "string") {
     const newDate = new Date(date);
 
@@ -248,7 +268,8 @@ export const AddEventSeats:RequestHandler =async(req,res)=>{
 
   const{seats}=req.body
   
-  if (!seats) throw new AppError("add atleast 1 seat",400)
+  if (!Number.isInteger(seats) || seats <= 0)
+    throw new AppError("seat count must be a positive integer",400)
 
   const adminDetails = await userModel.findById(res.locals.userId) 
   
@@ -258,16 +279,14 @@ export const AddEventSeats:RequestHandler =async(req,res)=>{
 
   if(!eventDetails) throw new AppError("event not found",404)
 
-  if(seats<eventDetails.seats) throw new AppError("seat size not be decreasable",404) 
-
-
   eventDetails.seats=eventDetails.seats+seats  
 
 await eventDetails.save()
 
 res.status(200).json({
   success:true,
-  message:"seat sized is increased "
+  message:"event seats increased successfully",
+  data:eventDetails
 })
 
 

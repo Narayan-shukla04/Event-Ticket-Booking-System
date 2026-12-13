@@ -7,6 +7,9 @@ export type EventCategory =
   | "educational"
   | "sports"
   | "charity"
+  | "concert"
+  | "conference"
+  | "theatre"
   | "other";
 
 export type EventData = {
@@ -65,6 +68,13 @@ const EventService = {
 
   updateEvent: async (eventId: string, eventData: Partial<EventData>) => {
     return axiosInstance.put<EventData>(`/events/${eventId}`, eventData);
+  },
+
+  addEventSeats: async (eventId: string, seats: number) => {
+    return axiosInstance.post<EventDetailsResponse>(
+      `/events/${eventId}/add-seats`,
+      { seats },
+    );
   },
 
   deleteEvent: async (eventId: string) => {

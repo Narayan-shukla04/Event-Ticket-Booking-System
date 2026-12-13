@@ -30,6 +30,10 @@ const eventSchema = new mongoose.Schema(
         "sports",
         "charity",
         "other",
+        "concert",
+        "conference",
+        "sports",
+        "theatre"
       ],
       default: "other",
     },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import EventService from "../service/EventService";
 import { useSelector } from "react-redux";
 import type { RootState } from "../app/store";
@@ -12,11 +12,16 @@ const categoryColors = {
   educational: "bg-yellow-100 text-yellow-700",
   sports: "bg-green-100 text-green-700",
   charity: "bg-orange-100 text-orange-700",
+  concert: "bg-red-100 text-red-700",
+  conference: "bg-cyan-100 text-cyan-700",
+  theatre: "bg-violet-100 text-violet-700",
   other: "bg-gray-100 text-gray-700",
 };
 
 const HomePage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const searchQuery = searchParams.get("search")?.trim() ?? "";
   const user = useSelector((state: RootState) => state.user.user);
 
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -24,42 +29,96 @@ const HomePage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [seatCounts, setSeatCounts] = useState<Record<string, string>>({});
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+  const [addingSeatsEventId, setAddingSeatsEventId] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const getEvents = async () => {
+      setLoading(true);
+      setError("");
+      setEvents([]);
+
       try {
-        const { data } = await EventService.getEvents();
-        setEvents(data.eventFiltring);
+        if (searchQuery) {
+          const { data } = await EventService.getSearchEvents(searchQuery);
+          if (!cancelled) setEvents(data.events);
+        } else {
+          const { data } = await EventService.getEvents();
+          if (!cancelled) setEvents(data.eventFiltring);
+        }
       } catch {
-        setError("Unable to load events.");
+        if (!cancelled) {
+          setError(searchQuery ? "Unable to search events." : "Unable to load events.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     getEvents();
-  }, []);
 
-  const updateSeats = async (eventId: string, seats: number) => {
+    return () => {
+      cancelled = true;
+    };
+  }, [searchQuery]);
+
+  const addSeats = async (eventId: string, seats: number) => {
     if (!Number.isInteger(seats) || seats <= 0) {
       setError("Enter a positive whole number of seats.");
       return;
     }
 
+    setAddingSeatsEventId(eventId);
+    setError("");
+
     try {
-      await EventService.updateEvent(eventId, { seats });
+      const { data } = await EventService.addEventSeats(eventId, seats);
       setEvents((currentEvents) =>
         currentEvents.map((event) =>
-          event._id === eventId ? { ...event, seats } : event,
+          event._id === eventId
+            ? { ...event, seats: data.data.seats }
+            : event,
         ),
       );
       setSeatCounts((currentCounts) => ({
         ...currentCounts,
         [eventId]: "",
       }));
-      setError("");
     } catch {
-      setError("Unable to update seats.");
+      setError("Unable to add seats.");
+    } finally {
+      setAddingSeatsEventId(null);
+    }
+  };
+
+  const deleteEvent = async (eventId: string, eventName: string) => {
+    const confirmed = window.confirm(
+      `Delete "${eventName}"? Its associated bookings will also be deleted.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingEventId(eventId);
+    setError("");
+
+    try {
+      await EventService.deleteEvent(eventId);
+      setEvents((currentEvents) =>
+        currentEvents.filter((event) => event._id !== eventId),
+      );
+      setEditingEventId((currentId) =>
+        currentId === eventId ? null : currentId,
+      );
+      setSeatCounts((currentCounts) => {
+        const remainingCounts = { ...currentCounts };
+        delete remainingCounts[eventId];
+        return remainingCounts;
+      });
+    } catch {
+      setError("Unable to delete event. Please try again.");
+    } finally {
+      setDeletingEventId(null);
     }
   };
 
@@ -70,7 +129,7 @@ const HomePage = () => {
       {/* Event Section */}
       <section className="mx-auto max-w-7xl px-5 py-10">
         <h2 className="mb-8 text-3xl font-bold text-slate-900">
-          Upcoming Events
+          {searchQuery ? `Search results for "${searchQuery}"` : "Upcoming Events"}
         </h2>
 
         {loading && (
@@ -80,7 +139,9 @@ const HomePage = () => {
         {error && <p className="text-center text-red-500">{error}</p>}
 
         {!loading && !error && events.length === 0 && (
-          <p className="text-center text-gray-500">No upcoming events found.</p>
+          <p className="text-center text-gray-500">
+            {searchQuery ? "No events match your search." : "No upcoming events found."}
+          </p>
         )}
 
         {/* Event Cards */}
@@ -141,14 +202,6 @@ const HomePage = () => {
               </div>
 
               {/* Price and Booking */}
-              {user?.role === "user" && (
-                <div className="flex items-center gap-2">
-                  <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700">
-                    add seats
-                  </button>
-                </div>
-              )}
-
               <div className="flex items-center justify-between border-t border-slate-200 pt-5">
                 <h3 className="text-2xl font-bold text-indigo-600">
                   {Number(event.price) === 0 ? "Free" : `₹${event.price}`}
@@ -156,16 +209,25 @@ const HomePage = () => {
 
                 <div className="flex items-center gap-2">
                   {user?.role === "admin" && (
-                    <button
-                      className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300"
-                      onClick={() =>
-                        setEditingEventId((currentId) =>
-                          currentId === event._id ? null : event._id,
-                        )
-                      }
-                    >
-                      edit event
-                    </button>
+                    <>
+                      <button
+                        className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300"
+                        onClick={() =>
+                          setEditingEventId((currentId) =>
+                            currentId === event._id ? null : event._id,
+                          )
+                        }
+                      >
+                        edit event
+                      </button>
+                      <button
+                        disabled={deletingEventId !== null}
+                        className="rounded-lg bg-red-100 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-200 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => deleteEvent(event._id, event.eventname)}
+                      >
+                        {deletingEventId === event._id ? "Deleting..." : "Delete"}
+                      </button>
+                    </>
                   )}
                   <button
                     disabled={event.seats <= 0}
@@ -190,17 +252,20 @@ const HomePage = () => {
                         }))
                       }
                       className="w-32 rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                      min="1"
+                      step="1"
                     />
                     <button
-                      className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300"
+                      disabled={addingSeatsEventId === event._id}
+                      className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-60"
                       onClick={() => {
                         const count = seatCounts[event._id];
                         if (count !== undefined && count !== "") {
-                          updateSeats(event._id, Number(count));
+                          addSeats(event._id, Number(count));
                         }
                       }}
                     >
-                      increase seats
+                      {addingSeatsEventId === event._id ? "Adding..." : "Add seats"}
                     </button>
                   </div>
                   <button

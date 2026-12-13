@@ -1,14 +1,15 @@
 import { useSelector } from "react-redux";
-import { Navigate, Outlet } from "react-router"; // or "react-router-dom" depending on your version
+import { Navigate, Outlet } from "react-router";
+import type { RootState } from "../app/store";
 
-const PublicLayout = () => {
-  const user = useSelector((state: any) => state.user.user);
+const ProtectedLayout = () => {
+  const user = useSelector((state: RootState) => state.user.user);
 
   if (!user) {
-    return <Navigate to="/home"  />;
+    return <Navigate to="/" replace />;
   }
 
   return <Outlet />;
 };
 
-export default PublicLayout;
+export default ProtectedLayout;

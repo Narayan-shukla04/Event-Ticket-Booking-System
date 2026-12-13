@@ -10,6 +10,9 @@ const categories = [
   "educational",
   "sports",
   "charity",
+  "concert",
+  "conference",
+  "theatre",
   "other",
 ] as const;
 
