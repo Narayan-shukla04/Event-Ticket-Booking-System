@@ -15,8 +15,7 @@
     // "lib": ["esnext"],
     // "types": ["node"],
     // and npm inst  -D @types/node
-      "allowImportingTsExtensions": true,
-    "noEmit": true,
+    "rewriteRelativeImportExtensions": true,
 
     // Other Outputs
     "sourceMap": true,
